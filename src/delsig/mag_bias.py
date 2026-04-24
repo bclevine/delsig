@@ -8,20 +8,38 @@ from scipy.special import jv
 
 # INTEGRATION HYPERPARAMETERS:
 _integration_params = {
-    "n_ell": 10000,  # Number of ell points for ell integration
-    "ell_min": 1e-5,  # Minimum ell value
+    "n_ell": 30000,  # Number of ell points for ell integration
+    "ell_min": 1e-4,  # Minimum ell value
     "ell_max": 1e6,  # Maximum ell value
-    "z_stepsize": 0.01,  # Step size for z integration
+    "z_stepsize": 0.02,  # Step size for z integration
     "z_min": 1e-5,  # Minimum z value
     "delta_z_source": 1,  # Offset to use between the lens and source redshifts
 }
 
 
 def get_integration_params() -> dict[str, float]:
+    """Convenience function to get the integration hyperparameters.
+
+    Returns:
+        Dictionary containing the current values of the integration hyperparameters.
+    """
     return _integration_params.copy()
 
 
 def set_integration_params(**kwargs) -> None:
+    """Set the magnification bias integration hyperparameters.
+
+    Args:
+        n_ell (int, optional): Number of ell points for ell integration.
+        ell_min (float, optional): Minimum ell value.
+        ell_max (float, optional): Maximum ell value.
+        z_stepsize (float, optional): Step size for z integration.
+        z_min (float, optional): Minimum z value.
+        delta_z_source (float, optional): Offset between z_l and z_s.
+
+    Returns:
+        None (modifies hyperparameter dictionary in place)
+    """
     for k, v in kwargs.items():
         if k not in _integration_params:
             raise KeyError(f"Unknown parameter: {k}")
@@ -51,6 +69,18 @@ def _inner_integrand(
     z_l: float,
     z_s: float,
 ) -> NDArray[np.float64]:
+    """Function for the inner integrand between 0 and z_l.
+
+    Args:
+        z (NDArray[np.float64]): Redshifts to integrate over.
+        ell (NDArray[np.float64]): Ell values for the outer integration.
+        cosmo (ccl.Cosmology): Cosmology object.
+        z_l (float): Lens redshift.
+        z_s (float): Source redshift.
+
+    Returns:
+        NDArray[np.float64]: 2D array of integrand values for each z and ell.
+    """
     # Main axis of integration is z
     # Secondary axis is ell
     a = 1 / (1 + z)
@@ -80,6 +110,18 @@ def _outer_integrand(
     z_l: float,
     z_s: float,
 ) -> NDArray[np.float64]:
+    """Function for the outer integrand over ell.
+
+    Args:
+        ell (NDArray[np.float64]): Ell values to integrate over.
+        theta (NDArray[np.float64]): Target theta (radians).
+        cosmo (ccl.Cosmology): Cosmology object.
+        z_l (float): Lens redshift.
+        z_s (float): Source redshift.
+
+    Returns:
+        NDArray[np.float64]: 2D array of integrand values for each ell and theta.
+    """
     # Main axis of integration is ell
     A = jv(2, ell.reshape((-1, 1)) * theta) * ell.reshape((-1, 1))
     z_arr = np.arange(
@@ -95,6 +137,17 @@ def _gamma_t_LSS(
     z_l: float,
     z_s: float,
 ) -> NDArray[np.float64]:
+    """Compute the value of gamma_t_LSS(theta).
+
+    Args:
+        cosmo (ccl.Cosmology): Cosmology object.
+        theta (NDArray[np.float64]): Target theta (radians).
+        z_l (float): Lens redshift.
+        z_s (float): Source redshift.
+
+    Returns:
+        NDArray[np.float64]: Values of gamma_t_LSS at each theta.
+    """
     H0 = cosmo["h"] * 100 * u.km / u.s / u.Mpc
     prefactor_a = ((H0**3) / (c**3)).to(1 / u.Mpc**3).value
 
@@ -115,7 +168,7 @@ def delta_sigma_lens_mag(
 ) -> NDArray[np.float64]:
     """Compute comoving correction to Delta Sigma due to lensing magnification.
     See, e.g., Eq. 11 and 13 in Heydenreich+25.
-    Use: Delta Sigma = Measurement - Lens Mag
+    Usage: Delta Sigma = Measurement - Lens Mag
 
     Args:
         r (NDArray[np.float64]): Radii at which to calculate Delta Sigma, in comoving Mpc.

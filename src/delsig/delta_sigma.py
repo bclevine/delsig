@@ -26,9 +26,11 @@ class Delta_Sigma_Calculator:
         rho: NDArray[np.float64],
     ) -> NDArray[np.float64]:
         """Compute the projected density profile.
+
         Args:
             r_arr_co (NDArray[np.float64]): Radii at which to calculate the projected density, in comoving Mpc.
             rho (NDArray[np.float64]): 3D density profile values at r_arr_co, in comoving Msun/Mpc^3.
+
         Returns:
             NDArray[np.float64]: Projected density profile at r_arr_co, in comoving Msun/Mpc^2.
         """
@@ -48,9 +50,11 @@ class Delta_Sigma_Calculator:
         projected: NDArray[np.float64],
     ) -> NDArray[np.float64]:
         """Compute the cumulative 2D density profile.
+
         Args:
             r_arr_co (NDArray[np.float64]): Radii at which to calculate the cumulative density, in comoving Mpc.
             projected (NDArray[np.float64]): Projected density profile at r_arr_co, in comoving Msun/Mpc^2.
+
         Returns:
             NDArray[np.float64]: Cumulative 2D density profile at r_arr_co, in comoving Msun/Mpc^2.
         """
@@ -75,6 +79,7 @@ class Delta_Sigma_Calculator:
             r (NDArray[np.float64]): Radii at which to calculate Delta Sigma, in comoving Mpc.
             a (float): Scale factor.
             rho_kwargs (dict, optional): Additional keyword arguments for the rho_func. Defaults to {}.
+
         Returns:
             NDArray[np.float64]: Delta Sigma values at the given radii, in comoving Msun/pc^2.
         """
