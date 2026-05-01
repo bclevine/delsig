@@ -72,14 +72,14 @@ def _inner_integrand(
     """Function for the inner integrand between 0 and z_l.
 
     Args:
-        z (NDArray[np.float64]): Redshifts to integrate over.
-        ell (NDArray[np.float64]): Ell values for the outer integration.
-        cosmo (ccl.Cosmology): Cosmology object.
-        z_l (float): Lens redshift.
-        z_s (float): Source redshift.
+        z: Redshifts to integrate over.
+        ell: Ell values for the outer integration.
+        cosmo: Cosmology object.
+        z_l: Lens redshift.
+        z_s: Source redshift.
 
     Returns:
-        NDArray[np.float64]: 2D array of integrand values for each z and ell.
+        2D array of integrand values for each z and ell.
     """
     # Main axis of integration is z
     # Secondary axis is ell
@@ -113,14 +113,14 @@ def _outer_integrand(
     """Function for the outer integrand over ell.
 
     Args:
-        ell (NDArray[np.float64]): Ell values to integrate over.
-        theta (NDArray[np.float64]): Target theta (radians).
-        cosmo (ccl.Cosmology): Cosmology object.
-        z_l (float): Lens redshift.
-        z_s (float): Source redshift.
+        ell: Ell values to integrate over.
+        theta: Target theta (radians).
+        cosmo: Cosmology object.
+        z_l: Lens redshift.
+        z_s: Source redshift.
 
     Returns:
-        NDArray[np.float64]: 2D array of integrand values for each ell and theta.
+        2D array of integrand values for each ell and theta.
     """
     # Main axis of integration is ell
     A = jv(2, ell.reshape((-1, 1)) * theta) * ell.reshape((-1, 1))
@@ -140,13 +140,13 @@ def _gamma_t_LSS(
     """Compute the value of gamma_t_LSS(theta).
 
     Args:
-        cosmo (ccl.Cosmology): Cosmology object.
-        theta (NDArray[np.float64]): Target theta (radians).
-        z_l (float): Lens redshift.
-        z_s (float): Source redshift.
+        cosmo: Cosmology object.
+        theta: Target theta (radians).
+        z_l: Lens redshift.
+        z_s: Source redshift.
 
     Returns:
-        NDArray[np.float64]: Values of gamma_t_LSS at each theta.
+        Values of gamma_t_LSS at each theta.
     """
     H0 = cosmo["h"] * 100 * u.km / u.s / u.Mpc
     prefactor_a = ((H0**3) / (c**3)).to(1 / u.Mpc**3).value
@@ -164,20 +164,23 @@ def _gamma_t_LSS(
 
 
 def delta_sigma_lens_mag(
-    r: NDArray[np.float64], a: float, cosmo: ccl.Cosmology, alpha: float
+    r: NDArray[np.float64],
+    a: float,
+    cosmo: ccl.Cosmology,
+    alpha: float,
 ) -> NDArray[np.float64]:
     """Compute comoving correction to Delta Sigma due to lensing magnification.
     See, e.g., Eq. 11 and 13 in Heydenreich+25.
     Usage: Delta Sigma = Measurement - Lens Mag
 
     Args:
-        r (NDArray[np.float64]): Radii at which to calculate Delta Sigma, in comoving Mpc.
-        a (float): Scale factor of the lens.
-        cosmo (ccl.Cosmology): Cosmology object.
-        alpha (float): Magnification bias parameter.
+        r: Radii at which to calculate Delta Sigma, in comoving Mpc.
+        a: Scale factor of the lens.
+        cosmo: Cosmology object.
+        alpha: Magnification bias parameter.
 
     Returns:
-        NDArray[np.float64]: Comoving correction to Delta Sigma due to lensing magnification, in comoving Msun/pc^2.
+        Comoving correction to Delta Sigma due to lensing magnification, in comoving Msun/pc^2.
     """
     z_l = (1 / a) - 1
     z_s = z_l + _integration_params["delta_z_source"]

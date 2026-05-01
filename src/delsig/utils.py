@@ -6,17 +6,19 @@ from scipy.interpolate import interp1d
 
 
 def Pk_to_xi(
-    Pk: callable, a: float, k: NDArray[np.float64] = np.geomspace(1e-6, 1e5, 300)
+    Pk: callable,
+    a: float,
+    k: NDArray[np.float64] = np.geomspace(1e-6, 1e5, 300),
 ) -> interp1d:
     """Convert power spectrum to correlation function using FFTLog.
 
     Args:
-        Pk (func): Power spectrum function with arguments (k, a).
-        a (float): Scale factor.
-        k (NDArray[np.float64], optional): Wavenumber array. Defaults to np.geomspace(1e-6, 1e4, 100).
+        Pk: Power spectrum function with arguments (k, a).
+        a: Scale factor.
+        k (optional): Wavenumber array. Defaults to np.geomspace(1e-6, 1e4, 100).
 
     Returns:
-        scipy.interpolate.interp1d: Interpolating function for xi(r).
+        Interpolating function for xi(r).
     """
     r = 1 / k[::-1]
     prefactor = 1 / (2 * np.pi * r) ** (3 / 2)
@@ -28,10 +30,10 @@ def proper(func: callable) -> callable:
     """Decorator to convert comoving-space Delta Sigma functions to proper-space functions.
 
     Args:
-        func (callable): Function that computes comoving Delta Sigma with arguments (r [comoving], a, *args, **kwargs).
+        func: Function that computes comoving Delta Sigma with arguments (r [comoving], a, *args, **kwargs).
 
     Returns:
-        callable: Function that computes proper Delta Sigma with arguments (r [proper], a, *args, **kwargs).
+        Function that computes proper Delta Sigma with arguments (r [proper], a, *args, **kwargs).
     """
 
     def wrapper(r: NDArray[np.float64], a: float, *args, **kwargs):

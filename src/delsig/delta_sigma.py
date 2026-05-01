@@ -1,74 +1,52 @@
 from __future__ import annotations
 import numpy as np
 from numpy.typing import NDArray
-from scipy.interpolate import InterpolatedUnivariateSpline
-from scipy.integrate import cumulative_trapezoid
+import pyccl as ccl
+from .ccl_integration import HaloProfileGeneric
 
 
 class Delta_Sigma_Calculator:
     def __init__(
         self,
-        rho_func: callable,
-        r_arr: NDArray[np.float64] = np.geomspace(1e-5, 1e3, 150),
-    ):
+        pk2d_func: callable,
+    ) -> None:
         """Object to calculate generic Delta Sigma profiles.
 
         Args:
-            rho_func (func): Function to compute the 3d density profile (in comoving space), with arguments (r, a, **kwargs).
-            r_arr (array-like, optional): Radial points to interpolate density profile from. Defaults to np.geomspace(1e-4, 1e2, 100).
+            pk2d_func: Function to compute the ccl Pk2D object, with arguments (cosmo, **kwargs).
         """
-        self.rho_func = rho_func
-        self.r_arr = r_arr
+        self.pk2d_func = pk2d_func
+        self._ccl_profile_cache = None
 
-    def _compute_projected(
+    def _generate_ccl_profile(
         self,
-        r_arr_co: NDArray[np.float64],
-        rho: NDArray[np.float64],
-    ) -> NDArray[np.float64]:
-        """Compute the projected density profile.
+        cosmo: ccl.Cosmology,
+        pk2d_kwargs: dict = {},
+        overwrite_cache: bool = True,
+    ) -> HaloProfileGeneric:
+        """Generate a HaloProfileGeneric object from the provided pk2d_func.
 
         Args:
-            r_arr_co (NDArray[np.float64]): Radii at which to calculate the projected density, in comoving Mpc.
-            rho (NDArray[np.float64]): 3D density profile values at r_arr_co, in comoving Msun/Mpc^3.
+            cosmo: Cosmology object.
+            pk2d_kwargs (optional): Keyword arguments for the pk2d_func. Defaults to {}.
+            overwrite_cache (optional): Whether to overwrite the CCL profile cache. Defaults to True.
 
         Returns:
-            NDArray[np.float64]: Projected density profile at r_arr_co, in comoving Msun/Mpc^2.
+            HaloProfileGeneric: A CCL HaloProfileGeneric object.
         """
-        # Set up interpolating splines.
-        R_grid, z_grid_2d = np.meshgrid(r_arr_co, r_arr_co, indexing="ij")
-        r_grid = np.sqrt(R_grid**2 + z_grid_2d**2)
-        rho_interp = InterpolatedUnivariateSpline(r_arr_co, rho, ext=1)
-        rho_vals = rho_interp(r_grid)
-
-        # Integrate along z for each R
-        projected = 2 * np.trapezoid(rho_vals, r_arr_co, axis=1)
-        return projected
-
-    def _compute_cumul2d(
-        self,
-        r_arr_co: NDArray[np.float64],
-        projected: NDArray[np.float64],
-    ) -> NDArray[np.float64]:
-        """Compute the cumulative 2D density profile.
-
-        Args:
-            r_arr_co (NDArray[np.float64]): Radii at which to calculate the cumulative density, in comoving Mpc.
-            projected (NDArray[np.float64]): Projected density profile at r_arr_co, in comoving Msun/Mpc^2.
-
-        Returns:
-            NDArray[np.float64]: Cumulative 2D density profile at r_arr_co, in comoving Msun/Mpc^2.
-        """
-        integrand = r_arr_co * projected
-        # Compute cumulative integral from 0 to each r_arr_co
-        cumul_int = cumulative_trapezoid(integrand, r_arr_co, initial=0)
-        cumul2d = 2 * cumul_int / (r_arr_co**2)
-        return cumul2d
+        if overwrite_cache or self._ccl_profile_cache is None:
+            self._ccl_profile_cache = HaloProfileGeneric(
+                pk2d=self.pk2d_func(cosmo=cosmo, **pk2d_kwargs)
+            )
+        return self._ccl_profile_cache
 
     def delta_sigma(
         self,
         r: NDArray[np.float64],
         a: float,
-        rho_kwargs: dict = {},
+        cosmo: ccl.Cosmology,
+        pk2d_kwargs: dict = {},
+        overwrite_cache: bool = True,
     ) -> NDArray[np.float64]:
         """Calculate the Delta Sigma profile.
 
@@ -76,22 +54,60 @@ class Delta_Sigma_Calculator:
         density around a central galaxy, given model parameters and redshift.
 
         Args:
-            r (NDArray[np.float64]): Radii at which to calculate Delta Sigma, in comoving Mpc.
-            a (float): Scale factor.
-            rho_kwargs (dict, optional): Additional keyword arguments for the rho_func. Defaults to {}.
+            r: Radii at which to calculate Delta Sigma, in comoving Mpc.
+            a: Scale factor.
+            cosmo: Cosmology object.
+            pk2d_kwargs (optional): Additional keyword arguments for the pk2d_func. Defaults to {}.
+            overwrite_cache (optional): Whether to overwrite the CCL profile cache. Defaults to True.
 
         Returns:
-            NDArray[np.float64]: Delta Sigma values at the given radii, in comoving Msun/pc^2.
+            Delta Sigma values at the given radii, in comoving Msun/pc^2.
         """
-        r_arr_co = self.r_arr
-        rho = self.rho_func(r_arr_co, a, **rho_kwargs)
+        profile = self._generate_ccl_profile(
+            cosmo=cosmo, pk2d_kwargs=pk2d_kwargs, overwrite_cache=overwrite_cache
+        )
 
-        projected = self._compute_projected(r_arr_co, rho)
-        cumul2d_spl = self._compute_cumul2d(r_arr_co, projected)
+        cumul2d = profile.cumul2d(cosmo, r, None, a)
+        projected = profile.projected(cosmo, r, None, a)
 
-        # Compute final DeltaSigma using splines.
-        delta_sigma_out = np.subtract(cumul2d_spl, projected) / 1e12
-        return InterpolatedUnivariateSpline(r_arr_co, delta_sigma_out)(r)
+        delta_sigma_out = (cumul2d - projected) / 1e12
+        return delta_sigma_out
+
+    def delta_sigma_dndz(
+        self,
+        r: NDArray[np.float64],
+        dndz: tuple[NDArray[np.float64], NDArray[np.float64]],
+        cosmo: ccl.Cosmology,
+        pk2d_kwargs: dict = {},
+    ) -> NDArray[np.float64]:
+        """Integrate Delta Sigma over a range of redshifts, weighted by a dN/dz distribution.
+
+        Args:
+            r: Radii at which to calculate Delta Sigma, in comoving Mpc.
+            dndz: A tuple of arrays (z, N(z)) giving the redshift distribution of the objects.
+                The units are arbitrary; N(z) will be normalized to unity.
+            cosmo: Cosmology object.
+            pk2d_kwargs (optional): Additional keyword arguments for the pk2d_func. Defaults to {}.
+
+        Returns:
+            Redshift-averaged Delta Sigma values at the given radii, in comoving Msun/pc^2.
+        """
+
+        z_arr = dndz[0]
+        Nz_arr = dndz[1] / np.trapezoid(dndz[1], dndz[0])
+
+        # The Pk2D object is the same for all redshifts, so we generate once and then cache it.
+        _ = self._generate_ccl_profile(
+            cosmo=cosmo, pk2d_kwargs=pk2d_kwargs, overwrite_cache=True
+        )
+        delta_sigma_arr = [
+            self.delta_sigma(r, 1 / (1 + z), cosmo, pk2d_kwargs, overwrite_cache=False)
+            for z in z_arr
+        ]
+        delta_sigma_zinteg = np.trapezoid(
+            Nz_arr[:, None] * np.array(delta_sigma_arr), z_arr, axis=0
+        )
+        return delta_sigma_zinteg
 
 
 def delta_sigma_Mstellar(
@@ -102,11 +118,11 @@ def delta_sigma_Mstellar(
     """Calculate stellar point mass contribution to Delta Sigma. See Eq. 37 in Leauthaud+2011.
 
     Args:
-        r (NDArray[np.float64]): Radii at which to calculate Delta Sigma, in comoving Mpc.
-        a (float): Scale factor.
-        log10Mstellar (float): Stellar mass in units of log10Msun.
+        r: Radii at which to calculate Delta Sigma, in comoving Mpc.
+        a: Scale factor.
+        log10Mstellar: Stellar mass in units of log10Msun.
 
     Returns:
-        NDArray[np.float64]: Stellar point mass contribution to Delta Sigma at the given radii, in Msun/pc^2.
+        Stellar point mass contribution to Delta Sigma at the given radii, in Msun/pc^2.
     """
     return (10**log10Mstellar) / (np.pi * (r**2)) / 1e12
