@@ -112,14 +112,12 @@ class Delta_Sigma_Calculator:
 
 def delta_sigma_Mstellar(
     r: NDArray[np.float64],
-    a: float,
     log10Mstellar: float,
 ) -> NDArray[np.float64]:
     """Calculate stellar point mass contribution to Delta Sigma. See Eq. 37 in Leauthaud+2011.
 
     Args:
         r: Radii at which to calculate Delta Sigma, in comoving Mpc.
-        a: Scale factor.
         log10Mstellar: Stellar mass in units of log10Msun.
 
     Returns:
